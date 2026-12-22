@@ -47,6 +47,7 @@ async function openLink(){
     retry.hidden=false
   }finally{clearTimeout(timer)}
 }
+addEventListener('hashchange',()=>location.reload())
 retry.onclick=openLink
 openLink()
 </script>
