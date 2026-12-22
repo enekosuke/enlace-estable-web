@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://gist.githubusercontent.com; base-uri 'none'; form-action 'none'">
+<title>Conectar</title>
+<style>
+:root{color-scheme:light dark;font:17px/1.5 system-ui,sans-serif}
+body{margin:0;display:grid;min-height:100svh;place-items:center;background:radial-gradient(ellipse at 30% 0%,#d1eaff,transparent 65%),#f4f9ff;color:#15304a}
+main{width:min(82vw,25rem);padding:2rem 0}h1{font-size:1.55rem;letter-spacing:-.04em}p{opacity:.82}
+i{display:block;width:2.4rem;height:2.4rem;border:5px solid #65a3ff66;border-top-color:#407cf9;border-radius:50%}
+button{color:white;background:#235cd2;border:none;padding:.75rem 1.15rem;border-radius:2rem;font:inherit;cursor:pointer}
+@media(prefers-color-scheme:dark){body{background:radial-gradient(ellipse at 30% 0%,#12315c,transparent 65%),#08121e;color:#eef6ff}}
+</style>
+<main><i></i><h1>Conectando…</h1><p role="status">Buscando la dirección actual del equipo.</p><button hidden>Reintentar</button></main>
+<script>
+'use strict'
+const titleNode=document.querySelector('h1'), info=document.querySelector('p'), retry=document.querySelector('button')
+const parts=location.hash.slice(1).split('.')
+const decode=value=>Uint8Array.from(atob(value.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))
+async function openLink(){
+  const [user,id,code]=parts
+  if(parts.length!==3||!/^[a-zA-Z0-9-]{1,39}$/.test(user)||!/^([a-f0-9]{20,64})$/.test(id)||!/^[-_a-zA-Z0-9]{43}$/.test(code)){
+    titleNode.textContent='Falta el enlace completo'
+    info.textContent='Copia la dirección original, incluida la parte que empieza por #.'
+    return
+  }
+  retry.hidden=true
+  titleNode.textContent='Conectando…'
+  info.textContent='Buscando la dirección actual del equipo.'
+  const controller=new AbortController()
+  const timer=setTimeout(()=>controller.abort(),12000)
+  try {
+    const reply=await fetch('https://gist.githubusercontent.com/'+user+'/'+id+'/raw/beacon.json?t='+Date.now(),{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal})
+    if(!reply.ok)throw Error()
+    const {web}=await reply.json()
+    const key=await crypto.subtle.importKey('raw',decode(code),'AES-GCM',false,['decrypt'])
+    const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(web.iv)},key,decode(web.data))
+    const target=new TextDecoder().decode(bytes)
+    if(!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(target))throw Error()
+    location.replace(target+'/studio/portatil/entrar')
+  }catch{
+    titleNode.textContent='No se ha podido conectar'
+    info.textContent='Comprueba la red y el enlace completo. Si acabas de encender el equipo, espera unos segundos.'
+    retry.hidden=false
+  }finally{clearTimeout(timer)}
+}
+retry.onclick=openLink
+openLink()
+</script>
+</html>
