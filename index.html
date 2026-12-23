@@ -40,7 +40,8 @@ async function openLink(){
     const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(web.iv)},key,decode(web.data))
     const target=new TextDecoder().decode(bytes)
     if(!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(target))throw Error()
-    location.replace(target+'/studio/portatil/entrar')
+    // El fragmento viaja con la redirección y se queda en el navegador: así la página sabe volver aquí si la dirección cambia.
+    location.replace(target+'/studio/portatil/entrar'+location.hash)
   }catch{
     titleNode.textContent='No se ha podido conectar'
     info.textContent='Comprueba la red y el enlace completo. Si acabas de encender el equipo, espera unos segundos.'
